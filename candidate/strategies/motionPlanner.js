@@ -184,7 +184,7 @@ function generateCandidateViaPoints(pStart, pGoal, env) {
     if (top > maxObsTop) maxObsTop = top;
   }
 
-  const zLevels = new Set([0.30, 0.42, 0.55, 0.68, 0.80]);
+  const zLevels = new Set([0.16, 0.24, 0.32, 0.38, 0.44, 0.50, 0.58, 0.68, 0.80]);
   if (maxObsTop + 0.14 <= ws.zMax - 0.06) zLevels.add(Number((maxObsTop + 0.14).toFixed(2)));
   if (maxObsTop + 0.22 <= ws.zMax - 0.06) zLevels.add(Number((maxObsTop + 0.22).toFixed(2)));
   for (const obs of obstacles) {
@@ -209,7 +209,7 @@ function generateCandidateViaPoints(pStart, pGoal, env) {
     for (const ang of angles) {
       const x = r * Math.cos(ang);
       const y = r * Math.sin(ang);
-      for (const z of [0.28, 0.40, 0.56, 0.72]) {
+      for (const z of [0.22, 0.32, 0.40, 0.48, 0.58, 0.72]) {
         addPt([x, y, z]);
       }
     }
@@ -247,6 +247,41 @@ function generateCandidateViaPoints(pStart, pGoal, env) {
   }
 
   return candidates;
+}
+
+/**
+ * Pull an intermediate joint waypoint toward the chord midpoint between its neighbors
+ * while maintaining `safetyMargin` clearance, reducing joint travel and cycle time.
+ */
+export function tightenPath(tools, path, safetyMargin = 0.005) {
+  if (path.length <= 2) return path;
+  const out = path.map((q) => [...q]);
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 1; i < out.length - 1; i++) {
+      const prev = out[i - 1];
+      const next = out[i + 1];
+      const mid = prev.map((v, k) => 0.5 * (v + next[k]));
+      let lo = 0;
+      let hi = 1;
+      let best = out[i];
+      for (let iter = 0; iter < 6; iter++) {
+        const alpha = 0.5 * (lo + hi);
+        const cand = out[i].map((v, k) => v + (mid[k] - v) * alpha);
+        if (
+          isConfigSafe(tools, cand, safetyMargin) &&
+          checkSegment(tools, prev, cand, safetyMargin).safe &&
+          checkSegment(tools, cand, next, safetyMargin).safe
+        ) {
+          best = cand;
+          lo = alpha;
+        } else {
+          hi = alpha;
+        }
+      }
+      out[i] = best;
+    }
+  }
+  return out;
 }
 
 /**
@@ -431,7 +466,7 @@ export function planJointPath(tools, startJoints, goalJoints, env, options = {})
   }
 
   if (best1Via) {
-    return best1Via;
+    return tightenPath(tools, best1Via, Math.max(safetyMargin, 0.005));
   }
 
   // 4. Evaluate 2-via paths (start -> qA -> qB -> goal)
@@ -456,13 +491,13 @@ export function planJointPath(tools, startJoints, goalJoints, env, options = {})
   }
 
   if (best2Via) {
-    return shortcutPath(tools, best2Via, safetyMargin);
+    return tightenPath(tools, shortcutPath(tools, best2Via, safetyMargin), Math.max(safetyMargin, 0.005));
   }
 
   // 5. Fallback: Deterministic Joint-Space RRT-Connect
   const rrtPath = planRrtConnect(tools, startJoints, goalJoints, safetyMargin, 400);
   if (rrtPath) {
-    return rrtPath;
+    return tightenPath(tools, rrtPath, Math.max(safetyMargin, 0.005));
   }
 
   return null;

@@ -1,0 +1,14 @@
+# Level 2 Engineering Answers
+
+1. **Black Box Design**:
+   I built a dual-format persistent handover in `candidate/black-box/`: a machine-readable `handover.json` backed by `store.js` (`BLACK_BOX_STATUS.implemented = true`, `saveEntry`, `listEntries`, `queryEntries`, `exportHandover`) plus a concise human/LLM-ready summary in `handover.md`. Separating `verifiedFacts` from `outdatedOrFalseClaims` with explicit citations lets both automated checks and a brand-new chat read the exact truth without parsing raw logs.
+
+2. **Contradictions Caught**:
+   - *False speed cap (`REC-02` / `05_shift_beta_contradiction.md`)*: Shift Beta claimed `speedScale` must never exceed `0.80` after `1.2` failed, whereas `packages/robot-model/index.js` (`maxSpeedScale = 1.0`) and the engine's own error message (`[0.05, 1]`) prove `1.0` is valid.
+   - *Misdiagnosed IK failure (`05_shift_beta_contradiction.md` vs `REC-06`)*: Shift Beta blamed `packages/kinematics/index.js` for a Station A grasp miss, whereas `06_raw_fault_trace.json` shows IK placed TCP within `dXY = 9.4 mm` (`<= 32 mm`) and the true root cause was `GRIPPER_SLIP_FAULT` on attempt #1. (Also caught `01_shift_alpha_log.md`'s obsolete `0.28 m` / `z = 0.36 m` barrier clearance superseded by `MC-412`'s `0.42 m` barrier.)
+
+3. **Optimization Hypothesis & Result**:
+   I targeted three bottlenecks from `candidate/experiments/baseline_metrics.json`: the false `0.85`/`0.70` speed cap (raised to `speedScale = 1.0`), extra `0.15 s` command overheads and `0.25 / speedScale` linear ramp penalties (eliminated redundant hover/lift steps by computing held-pose compensation directly after `closeGripper()` and using collision-verified `moveJoints`), and loose detours in `efficiency_corridor` (added mid-height z-samples and binary-search `tightenPath()` in `candidate/strategies/motionPlanner.js`). Across 12 benchmark runs (6 scenarios × 2 seeds), aggregate `simTime` improved **+29.81%** (`5.6336s` → `3.9543s`), `totalJointMovement` **+8.6%** (`8.6868` → `7.9394 rad`), `endEffectorPathLength` **+9.1%** (`1.7555` → `1.5958 m`), and `commandCount` **+27.97%** (`8.33` → `6.00`), with `efficiency_corridor` dropping from `5.9499s` to `3.8619s`.
+
+4. **Trade-Offs & Continuity**:
+   The optimization trades conservative vertical standoff moves and extra obstacle clearance for a tighter `5 mm` (`0.005 m`) swept safety margin during chord-tightened joint transits (`0 mm` fallback only if `5 mm` fails), relying strictly on `checkCollision()` swept checks with zero collisions across all runs. A fresh AI chat reading only `candidate/black-box/handover.md` or calling `exportHandover()` immediately learns the exact `speedScale = 1.0` limit, the `0.42 m` barrier and sensor-noise upgrades, the `GRIPPER_SLIP_FAULT` recovery behavior, and which shift claims to ignore.
