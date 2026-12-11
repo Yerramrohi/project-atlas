@@ -1,0 +1,76 @@
+{
+  "id": "custom_double_gate",
+  "name": "Custom Experiment — Staggered Tall Column & Angled Baffle with Faults",
+  "level": 1,
+  "description": "Custom multi-obstacle layout combining a 0.88 m tall cylinder column at [0.54, -0.10] and an angled 0.44 m baffle wall at [0.34, 0.12], shifted stations, rotated EM-01, sensor noise (+/-8 mm), and 1 gripper slip fault.",
+  "workspace": {
+    "xMin": -0.75,
+    "xMax": 0.85,
+    "yMin": -0.80,
+    "yMax": 0.80,
+    "zMin": 0.0,
+    "zMax": 1.15
+  },
+  "initialJoints": [0, 0, 0, 0, 1.5707963267948966, 0],
+  "platforms": [
+    {
+      "id": "source_station",
+      "label": "Source Station A (Shifted)",
+      "role": "source",
+      "position": [0.48, -0.36, 0.02],
+      "size": [0.18, 0.18, 0.04],
+      "yaw": 0
+    },
+    {
+      "id": "destination_station",
+      "label": "Processing Station B (Shifted)",
+      "role": "destination",
+      "position": [0.42, 0.36, 0.02],
+      "size": [0.18, 0.18, 0.04],
+      "yaw": 0
+    }
+  ],
+  "objects": [
+    {
+      "id": "EM-01",
+      "name": "Energy Module 01",
+      "position": [0.48, -0.36, 0.08],
+      "yaw": 0.65,
+      "size": [0.07, 0.07, 0.08]
+    }
+  ],
+  "destination": {
+    "id": "destination_station",
+    "targetObjectId": "EM-01",
+    "position": [0.42, 0.36, 0.08],
+    "surfaceZ": 0.04,
+    "tolerance": 0.025,
+    "zTolerance": 0.012,
+    "yawTolerance": null
+  },
+  "obstacles": [
+    {
+      "id": "tall_pillar_right",
+      "type": "cylinder",
+      "position": [0.54, -0.10, 0.44],
+      "radius": 0.065,
+      "height": 0.88
+    },
+    {
+      "id": "inner_baffle_left",
+      "type": "box",
+      "position": [0.34, 0.12, 0.22],
+      "size": [0.18, 0.08, 0.44],
+      "yaw": -0.25
+    }
+  ],
+  "sensorNoise": {
+    "enabled": true,
+    "maxPositionError": 0.008,
+    "maxYawError": 0.05
+  },
+  "faultInjection": {
+    "enabled": true,
+    "gripperSlipAttempts": 1
+  }
+}
