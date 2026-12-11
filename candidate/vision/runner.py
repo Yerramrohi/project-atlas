@@ -80,9 +80,30 @@ def _iter_live_frames(source: str, poll_fps: float = 30.0) -> tuple[Iterator[tup
 
     # Camera index (e.g., "0") or RTSP/HTTP stream URL
     cam_arg: int | str = int(source) if source.isdigit() else source
-    cap = cv2.VideoCapture(cam_arg)
-    if not cap.isOpened():
-        raise RuntimeError(f"Could not open live stream/camera source: {source}")
+    cap = None
+    first_frame = None
+
+    if isinstance(cam_arg, int) and sys.platform.startswith("win"):
+        backends = [cv2.CAP_DSHOW, cv2.CAP_ANY]
+    else:
+        backends = [cv2.CAP_ANY]
+
+    for backend in backends:
+        candidate = cv2.VideoCapture(cam_arg, backend) if backend != cv2.CAP_ANY else cv2.VideoCapture(cam_arg)
+        if candidate.isOpened():
+            ok, fr = candidate.read()
+            if ok and fr is not None:
+                cap = candidate
+                first_frame = fr
+                break
+        candidate.release()
+
+    if cap is None or first_frame is None:
+        raise RuntimeError(
+            f"Could not read frames from camera/stream '{source}'. "
+            "Close other apps using the webcam (such as Windows Camera) or try --live 1."
+        )
+
     fps = float(cap.get(cv2.CAP_PROP_FPS) or poll_fps)
     if fps <= 1.0 or fps > 240.0:
         fps = poll_fps
@@ -90,6 +111,7 @@ def _iter_live_frames(source: str, poll_fps: float = 30.0) -> tuple[Iterator[tup
     def _gen_cam() -> Iterator[tuple[np.ndarray, float]]:
         t0 = time.perf_counter()
         try:
+            yield first_frame, 0.0
             while True:
                 ok, frame = cap.read()
                 if not ok:
